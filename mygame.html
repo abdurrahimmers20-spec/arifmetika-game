@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>Арифметический угадайка</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1350&q=80') no-repeat center center fixed;
+    background-size: cover;
+    color: white;
+    text-align: center;
+    min-height: 100vh;
+    user-select: none;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    padding-top: 50px;
+    text-shadow: 1px 1px 5px rgba(0,0,0,0.9);
+    background-color: rgba(0, 0, 0, 0.4);
+    background-blend-mode: multiply;
+  }
+  h1 {
+    margin-bottom: 10px;
+    font-weight: 700;
+    text-shadow: 2px 2px 7px rgba(0,0,0,0.85);
+  }
+  #question {
+    font-size: 46px;
+    font-weight: 900;
+    color: white;
+    background-color: rgba(20, 20, 20, 0.85);
+    padding: 20px 40px;
+    border-radius: 15px;
+    box-shadow: 0 0 20px rgba(0,0,0,0.9);
+    margin: 25px 15px;
+    max-width: 90vw;
+    user-select: none;
+  }
+  #options button {
+    margin: 12px;
+    padding: 14px 30px;
+    font-size: 22px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background-color: rgba(255, 255, 255, 0.9);
+    color: #222;
+    transition: background-color 0.3s ease;
+    min-width: 90px;
+    user-select: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  #options button:hover {
+    background-color: rgba(255, 255, 255, 1);
+  }
+  #message {
+    font-size: 26px;
+    margin: 25px 15px;
+    min-height: 45px;
+    text-shadow: 2px 2px 8px rgba(0,0,0,0.85);
+    user-select: none;
+  }
+  #restart button {
+    padding: 14px 36px;
+    font-size: 22px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background-color: rgba(255, 255, 255, 0.95);
+    color: #222;
+    transition: background-color 0.3s ease;
+    margin-top: 15px;
+    user-select: none;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+  }
+  #restart button:hover {
+    background-color: rgba(255, 255, 255, 1);
+  }
+  #timer {
+    font-size: 22px;
+    margin-top: 15px;
+    font-weight: 700;
+    text-shadow: 1px 1px 4px rgba(0,0,0,0.85);
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+  <h1>Арифметический угадайка</h1>
+  <div id="question"></div>
+  <div id="options"></div>
+  <div id="timer"></div>
+  <div id="message"></div>
+  <div id="restart"></div>
+
+  <!-- Звуки пока не трогаю -->
+  <audio id="winSound" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" preload="auto"></audio>
+  <audio id="loseSound" src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg" preload="auto"></audio>
+
+<script>
+  let correctAnswer;
+  let timerId;
+  let timeLeft;
+  let autoNextTimeout;
+  let winStreak = 0;
+
+  const questionDiv = document.getElementById('question');
+  const timerDiv = document.getElementById('timer');
+  const messageDiv = document.getElementById('message');
+  const optionsDiv = document.getElementById('options');
+  const restartDiv = document.getElementById('restart');
+  const winSound = document.getElementById('winSound');
+  const loseSound = document.getElementById('loseSound');
+
+  function getRandomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function generateQuestion() {
+    if (winStreak < 5) {
+      timeLeft = 10;
+      const isAddition = Math.random() < 0.5;
+      let a = getRandomInt(1, 150);
+      let b = getRandomInt(1, 150);
+      if (!isAddition && a < b) [a, b] = [b, a];
+      correctAnswer = isAddition ? a + b : a - b;
+      questionDiv.textContent = isAddition ? `${a} + ${b} = ?` : `${a} - ${b} = ?`;
+    } else {
+      timeLeft = 15;
+      let a = getRandomInt(1, 300);
+      let b = getRandomInt(1, 300);
+      const isAddition = Math.random() < 0.5;
+      if (!isAddition && a < b) [a, b] = [b, a];
+      correctAnswer = isAddition ? a + b : a - b;
+      questionDiv.textContent = isAddition ? `${a} + ${b} = ?` : `${a} - ${b} = ?`;
+    }
+    timerDiv.textContent = `Осталось времени: ${timeLeft} сек`;
+  }
+
+  function startGame() {
+    clearTimeout(autoNextTimeout);
+    messageDiv.textContent = '';
+    restartDiv.innerHTML = '';
+    optionsDiv.innerHTML = '';
+
+    generateQuestion();
+
+    const answers = new Set();
+    answers.add(correctAnswer);
+
+    const numberOfOptions = winStreak < 5 ? 4 : 6;
+    const maxNum = winStreak < 5 ? 150 : 300;
+
+    while (answers.size < numberOfOptions) {
+      let wrongAnswer = getRandomInt(1, maxNum);
+      if (wrongAnswer !== correctAnswer) answers.add(wrongAnswer);
+    }
+
+    const shuffledAnswers = Array.from(answers).sort(() => Math.random() - 0.5);
+
+    shuffledAnswers.forEach(ans => {
+      const btn = document.createElement('button');
+      btn.textContent = ans;
+      btn.onclick = () => guess(ans);
+      optionsDiv.appendChild(btn);
+    });
+
+    clearInterval(timerId);
+    timerId = setInterval(() => {
+      timeLeft--;
+      if (timeLeft <= 0) {
+        clearInterval(timerId);
+        loseSound.play();
+        winStreak = 0;
+        endGame(false, '⏰ Время вышло! Ты проиграл!');
+      } else {
+        timerDiv.textContent = `Осталось времени: ${timeLeft} сек`;
+      }
+    }, 1000);
+  }
+
+  function getRandomWinMessage(correctAnswer) {
+    const messages = [
+      `Отлично! Это и правда было ${correctAnswer}.`,
+      `Правильно! Ты угадал — ${correctAnswer}.`,
+      `Верно! Молодец, ответ — ${correctAnswer}.`,
+      `Ты прав! Это число — ${correctAnswer}.`,
+      `Хорошая работа! Правильный ответ — ${correctAnswer}.`
+    ];
+    const index = Math.floor(Math.random() * messages.length);
+    return messages[index];
+  }
+
+  function guess(answer) {
+    clearInterval(timerId);
+    optionsDiv.innerHTML = '';
+
+    if (answer === correctAnswer) {
+      if (!winSound.paused) {
+        winSound.pause();
+        winSound.currentTime = 0;
+      }
+      winSound.play();
+      winStreak++;
+      endGame(true, getRandomWinMessage(correctAnswer));
+      autoNextTimeout = setTimeout(() => {
+        startGame();
+      }, 2000);
+    } else {
+      loseSound.play();
+      winStreak = 0;
+      endGame(false, `💥 Неправильно! Правильный ответ: ${correctAnswer}.`);
+    }
+  }
+
+  function endGame(win, text) {
+    messageDiv.textContent = text;
+    timerDiv.textContent = '';
+
+    if (!win) {
+      restartDiv.innerHTML = '<button onclick="startGame()">Начать заново</button>';
+    } else {
+      restartDiv.innerHTML = '';
+    }
+  }
+
+  startGame();
+</script>
+</body>
+</html>
